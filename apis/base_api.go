@@ -100,10 +100,9 @@ func NewBaseAPI(config *config.Configuration, endpoint string, retryable bool) *
 	if retryable {
 		transport = RetryTransport(transport, maxRetries, retryDelay)
 	}
+	transport = AuthenticationTransport(transport, baseTransport, config, timeout)
 
 	requestsBuilder := requests.URL(fmt.Sprintf("%s/%s", config.BaseUrl, endpoint)).
-		Header(APIHeaderKey, config.ApiKey).
-		Header(APIHeaderSecretKey, config.ApiSecret).
 		Header(http.CanonicalHeaderKey("User-Agent"), userAgent).
 		ContentType("application/json").
 		Accept("application/json").

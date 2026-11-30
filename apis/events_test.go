@@ -2,6 +2,8 @@ package apis_test
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -132,8 +134,8 @@ func TestPublishEventRetryOptIn(t *testing.T) {
 
 			cfg := &config.Configuration{
 				BaseUrl:                               server.URL,
-				ApiKey:                                "dummy_api_key",
-				ApiSecret:                             "dummy_api_secret",
+				AccessToken:                           "dummy-access-token",
+				OrganisationId:                        "dummy-org",
 				EnableRetriesForNonIdempotentRequests: scenario.optIn,
 			}
 
@@ -165,4 +167,76 @@ func TestPublishEvent_WithoutCustomerNames(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Equal(t, "00", apiResponse.Code)
+}
+
+func TestPublishEvent_DefaultsExternalIDToCustomerID(t *testing.T) {
+	var requestBody map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.NoError(t, json.Unmarshal(body, &requestBody))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"code":"00","message":"event published"}`))
+	}))
+	defer server.Close()
+
+	cfg := &config.Configuration{
+		BaseUrl:        server.URL,
+		AccessToken:    "test-token",
+		OrganisationId: "test-org",
+	}
+	_, err := apis.NewEvents(cfg).PublishEvent(context.Background(), &models.PublishEventPayload{
+		Name: "membership.invited",
+		Customer: models.CreateCustomerPayload{
+			CustomerId: "customer-123",
+			Email:      "a@b.c",
+		},
+	})
+
+	assert.NoError(t, err)
+	customer, ok := requestBody["customer"].(map[string]any)
+	assert.True(t, ok)
+	assert.Equal(t, "customer-123", customer["externalId"])
+}
+
+func TestPublishEvent_ExchangesAPIKeyAndUsesBearerToken(t *testing.T) {
+	var authorizeCalls, eventCalls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/authorize":
+			authorizeCalls++
+			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"accessToken":"exchanged-token","expiresAt":"2100-01-01T00:00:00Z","organisationId":"test-org"}`))
+		case "/events":
+			eventCalls++
+			assert.Equal(t, "Bearer exchanged-token", r.Header.Get("Authorization"))
+			assert.Equal(t, "test-org", r.Header.Get("X-Tenant-ID"))
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"code":"00","message":"received"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	cfg := &config.Configuration{
+		BaseUrl:   server.URL,
+		ApiKey:    "test-key",
+		ApiSecret: "test-secret",
+	}
+	_, err := apis.NewEvents(cfg).PublishEvent(context.Background(), &models.PublishEventPayload{
+		Name: "membership.invited",
+		Customer: models.CreateCustomerPayload{
+			CustomerId: "customer-123",
+			ExternalID: "external-123",
+		},
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, 1, authorizeCalls)
+	assert.Equal(t, 1, eventCalls)
 }

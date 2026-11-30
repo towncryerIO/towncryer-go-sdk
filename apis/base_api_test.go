@@ -70,10 +70,10 @@ func TestNewBaseAPI_UsesInjectedHTTPClient(t *testing.T) {
 		},
 	}
 	cfg := &config.Configuration{
-		BaseUrl:    "https://unreachable.invalid",
-		ApiKey:     "dummy_api_key",
-		ApiSecret:  "dummy_api_secret",
-		HTTPClient: &http.Client{Transport: mockTransport},
+		BaseUrl:        "https://unreachable.invalid",
+		AccessToken:    "dummy-access-token",
+		OrganisationId: "dummy-org",
+		HTTPClient:     &http.Client{Transport: mockTransport},
 	}
 
 	eventsApi := apis.NewEvents(cfg)
@@ -92,4 +92,6 @@ func TestNewBaseAPI_UsesInjectedHTTPClient(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, mockTransport.requests, 1)
 	assert.Equal(t, "unreachable.invalid", mockTransport.requests[0].URL.Host)
+	assert.Equal(t, "Bearer dummy-access-token", mockTransport.requests[0].Header.Get("Authorization"))
+	assert.Equal(t, "dummy-org", mockTransport.requests[0].Header.Get("X-Tenant-ID"))
 }
