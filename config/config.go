@@ -7,9 +7,11 @@ import (
 )
 
 const (
-	envApiKey    = "TOWNCRYER_API_KEY"
-	envApiSecret = "TOWNCRYER_API_SECRET"
-	envBaseUrl   = "TOWNCRYER_BASE_URL"
+	envApiKey         = "TOWNCRYER_API_KEY"
+	envApiSecret      = "TOWNCRYER_API_SECRET"
+	envBaseUrl        = "TOWNCRYER_BASE_URL"
+	envAccessToken    = "TOWNCRYER_ACCESS_TOKEN"
+	envOrganisationId = "TOWNCRYER_ORGANISATION_ID"
 )
 
 // Configuration holds the settings needed to connect to the Towncryer API.
@@ -41,6 +43,11 @@ type Configuration struct {
 	ApiSecret string
 	BaseUrl   string
 
+	// AccessToken and OrganisationId allow callers to use a pre-minted Bearer
+	// token instead of exchanging an API key and secret for one.
+	AccessToken    string
+	OrganisationId string
+
 	// Timeout bounds how long a single request (including retries) may take.
 	Timeout time.Duration
 
@@ -70,6 +77,12 @@ func (cfg Configuration) WithEnvDefaults() Configuration {
 	}
 	if cfg.BaseUrl == "" {
 		cfg.BaseUrl = os.Getenv(envBaseUrl)
+	}
+	if cfg.AccessToken == "" {
+		cfg.AccessToken = os.Getenv(envAccessToken)
+	}
+	if cfg.OrganisationId == "" {
+		cfg.OrganisationId = os.Getenv(envOrganisationId)
 	}
 	return cfg
 }

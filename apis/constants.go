@@ -3,8 +3,10 @@ package apis
 import "time"
 
 const (
-	APIHeaderKey       = "X-API-KEY"
-	APIHeaderSecretKey = "X-API-SECRET"
+	APIHeaderKey        = "X-API-KEY"
+	APIHeaderSecretKey  = "X-API-SECRET"
+	AuthorizationHeader = "Authorization"
+	APITenantHeader     = "X-Tenant-ID"
 
 	MaxRequestPayloadSize = 32768 // 32kb
 

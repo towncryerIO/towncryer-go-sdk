@@ -35,6 +35,18 @@ cfg := &config.Configuration{
 sdk := towncryer.New(cfg)
 ```
 
+The SDK exchanges the API key and secret for a short-lived Bearer token and
+includes the required organisation tenant header on subsequent requests. You
+can also use a pre-minted token:
+
+```go
+cfg := &config.Configuration{
+    BaseUrl:       "https://api.towncryer.com",
+    AccessToken:   "your-access-token",
+    OrganisationId: "your-organisation-id",
+}
+```
+
 Once you have the SDK instance, the API clients are available as fields: `sdk.Customers`, `sdk.Events` and `sdk.Messages`. The examples below also use `ctx` (a `context.Context`) and the `models` package (`github.com/towncryerIO/towncryer-go-sdk/models`).
 
 ### Configuration via environment variables
@@ -43,7 +55,8 @@ Once you have the SDK instance, the API clients are available as fields: `sdk.Cu
 blank, so a zero-value configuration works out of the box:
 
 ```go
-// TOWNCRYER_API_KEY, TOWNCRYER_API_SECRET, and TOWNCRYER_BASE_URL are read
+// TOWNCRYER_API_KEY, TOWNCRYER_API_SECRET, TOWNCRYER_BASE_URL,
+// TOWNCRYER_ACCESS_TOKEN, and TOWNCRYER_ORGANISATION_ID are read
 // automatically when the corresponding struct fields are empty.
 sdk := towncryer.New(&config.Configuration{})
 ```
@@ -73,6 +86,7 @@ The Customers API client provides methods for managing customer data, such as cr
 // Create a new customer
 customerPayload := &models.CreateCustomerPayload{
     CustomerId:  "CUST-12345",
+    ExternalID:  "CUST-12345",
     FirstName:   "John",
     LastName:    "Doe",
     Email:       "john.doe@example.com",
@@ -95,6 +109,7 @@ eventPayload := &models.PublishEventPayload{
     Name: "UserRegisteredEvent",
     Customer: models.CreateCustomerPayload{
         CustomerId: "CUST-1234",
+        ExternalID: "CUST-1234",
         FirstName:  "John",
         LastName:   "Doe",
     },
